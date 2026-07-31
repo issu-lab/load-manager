@@ -1,128 +1,150 @@
-# ⚡ Load Manager — Gestione Intelligente dei Carichi Elettrici
+![Load Manager](assets/load-manager-banner.png)
 
-![Home Assistant](https://img.shields.io/badge/Home%20Assistant-41BDF5?style=for-the-badge&logo=homeassistant&logoColor=white)
-![AppDaemon](https://img.shields.io/badge/AppDaemon-4.0+-00B4D8?style=for-the-badge&logo=python&logoColor=white)
-![MQTT](https://img.shields.io/badge/MQTT-3.1.1-660099?style=for-the-badge&logo=eclipsemosquitto&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3.9+-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-2.1-orange?style=for-the-badge)
+<div align="center">
 
-> Sistema automatico di protezione dal superamento della potenza contrattuale, con supporto fotovoltaico, notifiche e dashboard MQTT integrata.
+[![Status](https://img.shields.io/badge/status-active%20development-F0B429?style=flat-square)](#project-status)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-41BDF5?style=flat-square&logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
+[![AppDaemon](https://img.shields.io/badge/AppDaemon-4.x-C346F4?style=flat-square)](https://appdaemon.readthedocs.io/)
+[![MQTT](https://img.shields.io/badge/MQTT-required-660066?style=flat-square&logo=eclipsemosquitto&logoColor=white)](https://mqtt.org/)
+[![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![License](https://img.shields.io/badge/license-MIT-C346F4?style=flat-square)](LICENSE)
 
----
+**Intelligent electrical load management for Home Assistant.**
 
-## 🎯 Cosa fa
+Load Manager is an AppDaemon application built to monitor household power demand, disconnect configured loads when consumption remains above safe thresholds, and restore them when sufficient power becomes available again.
 
-Hai mai avuto il contatore che salta perché hai acceso troppe cose insieme? **Load Manager** risolve questo problema in modo intelligente: monitora la potenza consumata in tempo reale e, quando si avvicina al limite contrattuale, spegne automaticamente i dispositivi meno prioritari — per poi riaccenderli non appena la situazione si normalizza.
-
-Tutto questo senza che tu debba fare nulla. E se hai un impianto **fotovoltaico**, il sistema lo gestisce correttamente: quando stai producendo più di quanto consumi, non interviene mai.
+</div>
 
 ---
 
-## ✨ Funzionalità
+## Project Status
 
-- 🔴🟡🟢 **Tre zone energetiche** con soglie calcolate automaticamente
-- ⚡ **Intervento immediato** sui picchi critici, con timer breve anti-spunti
-- 📊 **Media mobile** per evitare falsi allarmi su variazioni transitorie
-- ☀️ **Supporto fotovoltaico** — i valori negativi vengono gestiti correttamente
-- 🔁 **Ripristino intelligente** in ordine LIFO con pausa esponenziale
-- 🌡️ **Supporto climate** con salvataggio e ripristino della modalità (heat/cool/dry)
-- 📱 **Notifiche push** configurabili tramite qualsiasi servizio di HA
-- 📡 **Dashboard MQTT** con entità auto-discoverate in Home Assistant
-- 🛡️ **Isteresi** sui confini di zona per evitare oscillazioni
-- ⚙️ **100% configurabile** da file YAML, senza toccare il codice
+| Field | Current state |
+|---|---|
+| **Maturity** | 🟡 Active Development |
+| **Used in my homelab** | ✅ Yes |
+| **Recommended for production** | ❌ No |
+| **Documentation** | 🟡 In progress |
+| **Current code version** | `2.2` |
+
+> [!WARNING]
+> Load Manager can automatically turn configured devices off and on. It is not a replacement for certified electrical protections, circuit breakers or load-control hardware. Test every device carefully and never use it to control safety-critical equipment.
 
 ---
 
-## 🏗️ Architettura
+## Why It Exists
 
-Il sistema è composto da un orchestratore principale e sette moduli specializzati, ciascuno con una responsabilità precisa:
+Load Manager was created for a real homelab requirement: preventing avoidable power-limit trips while keeping useful loads available whenever possible.
 
+Instead of reacting to every short spike, it combines instantaneous power, a moving average, configurable timers and device priorities. Photovoltaic export is also handled correctly: negative readings remain visible for monitoring but are normalized to zero for load-control decisions.
+
+---
+
+## How It Works
+
+The configured power sensor is evaluated every few seconds. Load Manager assigns the current demand to one of three energy zones:
+
+| Zone | Default threshold | Signal used | Behaviour |
+|---|---:|---|---|
+| 🟢 **Green** | Below 110% | Moving average | Keeps loads active and attempts safe restoration. |
+| 🟡 **Yellow** | 110%–133% | Moving average | Starts a persistence timer before disconnecting a load. |
+| 🔴 **Red** | Above 133% | Instant normalized power | Uses a short anti-spike timer, then disconnects a load quickly. |
+
+With a `3000 W` contract, the default thresholds are:
+
+```text
+Green   < 3300 W
+Yellow  3300–3990 W
+Red     > 3990 W
 ```
-⚡ LoadManager (orchestratore)
-│
-├── 📡 PowerMonitor       → legge il sensore, gestisce reale/normalizzato/media
-├── 🚦 StateManager       → determina la zona energetica con isteresi e timer
-├── 🔌 DeviceManager      → interagisce con le entità di Home Assistant
-├── ⬇️  SwitchOffLogic    → seleziona il dispositivo da spegnere per priorità
-├── ⬆️  RestoreLogic      → gestisce il ripristino con pausa esponenziale
-├── 🔔 NotificationManager → invia notifiche push
-└── 📋 EventLogger        → registro eventi su MQTT
+
+A fixed `50 W` hysteresis prevents rapid switching around zone boundaries.
+
+---
+
+## Features
+
+- ⚡ Three-zone load-control logic.
+- 📊 Moving-average filtering for transient changes.
+- 🔴 Faster response to critical instantaneous peaks.
+- ☀️ Correct handling of negative photovoltaic readings.
+- 🔌 Priority-based load disconnection.
+- 🔁 LIFO restoration with exponential pause and final delay.
+- 🌡️ Support for `switch`, `climate` and `input_boolean` entities.
+- 💾 Persistent climate-mode restoration through `climate_states.json`.
+- 📱 Configurable Home Assistant notifications.
+- 📡 MQTT Discovery entities for monitoring and control.
+- 🧾 An MQTT event history containing the latest five actions.
+- ⚙️ YAML configuration without editing the Python modules.
+
+---
+
+## Architecture
+
+```text
+LoadManager
+├── PowerMonitor          Reads real, normalized and average power
+├── StateManager          Selects the energy zone and manages timers
+├── DeviceManager         Controls Home Assistant entities
+├── SwitchOffLogic        Selects the next load by priority
+├── RestoreLogic          Validates and schedules safe restoration
+├── NotificationManager   Sends Home Assistant notifications
+└── EventLogger           Publishes recent events through MQTT
 ```
 
----
-
-## 🚦 Le Zone Energetiche
-
-Il sistema divide il consumo in tre zone, calcolate automaticamente dalla potenza contrattuale:
-
-| Zona | Soglia | Comportamento |
-|------|--------|---------------|
-| 🟢 **Verde** | < 110% | Tutto ok. Tenta il ripristino dei dispositivi spenti. |
-| 🟡 **Gialla** | 110% – 133% | Pre-allarme. Avvia un timer: se persiste, esegue un distacco. |
-| 🔴 **Rossa** | > 133% | Sovraccarico. Interviene rapidamente dopo un breve timer anti-spunti. |
-
-> **Esempio** con contratto da 3kW: Verde < 3300W · Gialla 3300–3990W · Rossa > 3990W
+The modules use relative Python imports and must be installed together inside one AppDaemon application directory.
 
 ---
 
-## 📡 Entità MQTT
+## Requirements
 
-Le entità vengono create **automaticamente** in Home Assistant al primo avvio tramite MQTT Discovery:
-
-| Entità | Tipo | Descrizione |
-|--------|------|-------------|
-| `switch.gestione_energia_automazione_carichi` | 🔘 Switch | Abilita/disabilita il sistema |
-| `sensor.gestione_energia_stato_carico` | 💬 Sensor | Stato testuale con zona e potenza |
-| `sensor.gestione_energia_potenza_media_mobile` | ⚡ Sensor (W) | Media mobile normalizzata |
-| `sensor.gestione_energia_potenza_reale` | ☀️ Sensor (W) | Potenza reale (negativa = produzione FV) |
-| `sensor.gestione_energia_registro_eventi` | 📋 Sensor | Ultimi 5 eventi distacco/ripristino |
+- Home Assistant.
+- AppDaemon 4.x, installed as an add-on or standalone.
+- An MQTT broker reachable from AppDaemon.
+- The MQTT integration enabled in Home Assistant.
+- A Home Assistant sensor reporting current household power in watts.
 
 ---
 
-## 🗂️ Struttura File
+## Installation
 
-```
+### 1. Create the application directory
+
+Create the following structure inside the AppDaemon `apps` directory:
+
+```text
 /config/apps/
-└── gestione_carichi/
-    ├── __init__.py                  ← file vuoto (obbligatorio per Python)
-    ├── load_manager.py              ← orchestratore principale
-    ├── power_monitor.py             ← lettura e normalizzazione potenza
-    ├── state_manager.py             ← gestione zone energetiche
-    ├── switch_off_logic.py          ← selezione dispositivo da spegnere
-    ├── restore_logic.py             ← logica di ripristino
-    ├── device_manager.py            ← interazione con Home Assistant
-    ├── notification_manager.py      ← notifiche push
-    ├── event_logger.py              ← registro eventi
-    └── load_manager_config.yaml     ← tutta la configurazione
+└── load_manager/
+    ├── __init__.py
+    ├── load_manager.py
+    ├── power_monitor.py
+    ├── state_manager.py
+    ├── switch_off_logic.py
+    ├── restore_logic.py
+    ├── device_manager.py
+    ├── notification_manager.py
+    ├── event_logger.py
+    └── load_manager_config.yaml
 ```
 
----
+Copy all Python modules from this repository into that directory. The `__init__.py` file is required because the application uses relative imports.
 
-## ⚙️ Installazione
+### 2. Configure the AppDaemon application
 
-### 1. Prerequisiti
+Add the application to `apps.yaml`:
 
-- [Home Assistant](https://www.home-assistant.io/) con add-on **AppDaemon** installato
-- Broker **MQTT** attivo e raggiungibile (es. [Mosquitto](https://mosquitto.org/))
-- Integrazione **MQTT** attiva in Home Assistant
-
-### 2. Copia i file
-
-Copia l'intera cartella `gestione_carichi` in `/config/apps/` e crea il file `__init__.py` vuoto:
-
-```bash
-touch /config/apps/gestione_carichi/__init__.py
+```yaml
+load_manager:
+  module: load_manager.load_manager
+  class: LoadManager
 ```
 
-### 3. Configura `appdaemon.yaml`
+### 3. Configure MQTT in AppDaemon
+
+Load Manager expects an MQTT plugin using the `appdaemon` namespace. Adapt this example to your environment:
 
 ```yaml
 appdaemon:
-  latitude: XX.XXXXXX
-  longitude: X.XXXXXX
-  elevation: X
-  time_zone: Europe/Rome
   plugins:
     HASS:
       type: hass
@@ -130,88 +152,163 @@ appdaemon:
     MQTT:
       type: mqtt
       namespace: appdaemon
-      client_host: XXX.XXX.XXX.XXX    # IP del tuo broker MQTT
+      client_host: 192.0.2.10
       client_port: 1883
-      client_user: "utente_mqtt"
-      client_password: "password_mqtt"
-      client_id: "ad_gestione_carichi"
+      client_user: "mqtt-user"
+      client_password: "change-me"
+      client_id: "appdaemon-load-manager"
       subscribe_topics:
         - "appdaemon/gestione_energia/#"
-http:
-  url: http://0.0.0.0:5050
-admin:
-api:
 ```
 
-### 4. Configura `apps.yaml`
+> [!IMPORTANT]
+> Never commit real MQTT credentials, Home Assistant tokens or private entity details to a public repository.
+
+### 4. Create `load_manager_config.yaml`
+
+This file is intentionally excluded by `.gitignore` because every installation has different entities and may contain private infrastructure details.
 
 ```yaml
-load_manager:
-  module: gestione_carichi.load_manager
-  class: LoadManager
-```
+power_sensor: "sensor.house_power"
+contracted_power: 3000
 
-### 5. Configura i tuoi dispositivi
+timer_red_seconds: 10
+timer_yellow_seconds: 100
+delay_between_switchoff: 5
+delay_restore_minutes: 1
+exponential_pause_base: 5
+loop_interval_seconds: 5
 
-Edita `load_manager_config.yaml` con i tuoi valori:
-
-```yaml
-power_sensor: "sensor.nome_sensore_potenza"
-contracted_power: 3000        # la tua potenza contrattuale in Watt
-notification_service: "notify.nome_servizio"
+notification_service: "notify.notify"
 
 devices:
-  - name: "Scaldabagno"
+  - name: "Water heater"
     entity_type: "switch"
-    switch: "switch.entity_id_scaldabagno"
-    power_sensor: "sensor.potenza_scaldabagno"
+    switch: "switch.water_heater"
+    power_sensor: "sensor.water_heater_power"
     estimated_power: 1300
-    priority: 1               # 1 = ultimo a spegnersi
+    priority: 10
 
-  - name: "Termostato"
+  - name: "Heat pump"
     entity_type: "climate"
-    climate: "climate.entity_id_termostato"
+    climate: "climate.heat_pump"
     power_sensor: null
     estimated_power:
       heat: 950
       cool: 1200
-    priority: 2
+      dry: 400
+    priority: 5
 ```
 
-### 6. Riavvia AppDaemon
+Higher priority values are disconnected first: priority `10` is shed before priority `1`.
 
-Dopo il riavvio, verifica nei log la presenza dei messaggi di inizializzazione. Le entità MQTT appariranno automaticamente in Home Assistant entro pochi secondi.
+### 5. Restart and verify
 
----
+Restart AppDaemon and inspect its logs. After approximately five seconds, MQTT Discovery should create the Load Manager entities in Home Assistant.
 
-## 🔧 Parametri di Configurazione
-
-| Parametro | Default | Descrizione |
-|-----------|---------|-------------|
-| `power_sensor` | — | Entity ID del sensore di potenza (**obbligatorio**) |
-| `contracted_power` | — | Potenza contrattuale in Watt (**obbligatorio**) |
-| `timer_red_seconds` | `10` | Timer zona rossa (anti-spunti di avviamento) |
-| `timer_yellow_seconds` | `100` | Timer zona gialla prima del distacco |
-| `delay_between_switchoff` | `5` | Secondi tra un distacco e il successivo |
-| `delay_restore_minutes` | `1` | Minuti di attesa prima del ripristino |
-| `exponential_pause_base` | `5` | Base per pause esponenziali in secondi |
-| `loop_interval_seconds` | `5` | Intervallo del ciclo principale |
-| `notification_service` | `notify.notify` | Servizio notifiche di Home Assistant |
+Start with non-critical test devices and conservative thresholds. Confirm both disconnection and restoration behaviour before adding more loads.
 
 ---
 
-## 🛠️ Tecnologie Utilizzate
+## Configuration Reference
 
-| Tecnologia | Ruolo |
-|------------|-------|
-| [AppDaemon](https://appdaemon.readthedocs.io/) | Runtime Python per automazioni HA |
-| [MQTT](https://mqtt.org/) | Comunicazione stato e comandi |
-| [MQTT Discovery](https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery) | Creazione automatica entità in HA |
-| [PyYAML](https://pyyaml.org/) | Parsing configurazione |
-| [Python 3.9+](https://www.python.org/) | Linguaggio di implementazione |
+| Parameter | Default | Purpose |
+|---|---:|---|
+| `power_sensor` | Required | Home Assistant power sensor entity ID. |
+| `contracted_power` | Required | Contracted power in watts. |
+| `timer_red_seconds` | `10` | Persistence time for the red zone. |
+| `timer_yellow_seconds` | Required | Persistence time for the yellow zone. |
+| `delay_between_switchoff` | `5` | Minimum seconds between two disconnections. |
+| `delay_restore_minutes` | `1` | Final delay after restoration conditions become valid. |
+| `exponential_pause_base` | `5` | Base seconds for repeated-disconnection backoff. |
+| `loop_interval_seconds` | `5` | Main evaluation interval. |
+| `notification_service` | `notify.notify` | Home Assistant notification service. |
+| `devices` | `[]` | Devices managed by the application. |
+
+Supported `entity_type` values are `switch`, `climate` and `input_boolean`.
 
 ---
 
-## 📄 Licenza
+## MQTT Entities
 
-Distribuito sotto licenza MIT. Libero per uso personale e commerciale.
+MQTT Discovery groups the following entities under the **Gestione Energia** device:
+
+| Entity | Purpose |
+|---|---|
+| `switch.gestione_energia_automazione_carichi` | Enables or disables automatic load management. |
+| `sensor.gestione_energia_stato_carico` | Reports the current zone and power state. |
+| `sensor.gestione_energia_potenza_media_mobile` | Reports normalized moving-average power. |
+| `sensor.gestione_energia_potenza_reale` | Reports the original reading, including photovoltaic export. |
+| `sensor.gestione_energia_registro_eventi` | Shows the latest five disconnection and restoration events. |
+
+```text
+State topic:   appdaemon/gestione_energia/state
+Command topic: appdaemon/gestione_energia/cmd/switch
+```
+
+The internal MQTT identifiers remain in Italian for compatibility with existing installations.
+
+---
+
+## Known Limitations
+
+- There is currently no automated test suite or published compatibility matrix.
+- The 110% and 133% thresholds and the `50 W` hysteresis are defined in code rather than YAML.
+- If the main power sensor becomes unavailable, the monitor keeps using its last valid reading instead of entering a dedicated fail-safe state.
+- The list of loads disconnected by the application is stored in memory and is lost when AppDaemon restarts.
+- Climate modes are persisted, but event history and restoration tracking reset on restart.
+- MQTT device names, entity identifiers and topics currently use the original Italian naming.
+
+These limitations are the main reason the project is not currently recommended for production use.
+
+---
+
+## Troubleshooting
+
+<details>
+<summary><strong>MQTT entities do not appear in Home Assistant</strong></summary>
+
+Confirm that the MQTT integration is active, the broker is reachable from AppDaemon and the `appdaemon` namespace is configured. Discovery messages are published approximately five seconds after initialization.
+
+</details>
+
+<details>
+<summary><strong>AppDaemon cannot import <code>load_manager.load_manager</code></strong></summary>
+
+Verify the directory name, the `apps.yaml` module path and the presence of `__init__.py`.
+
+</details>
+
+<details>
+<summary><strong>Power remains at zero or does not update</strong></summary>
+
+Verify `power_sensor` and confirm that the Home Assistant entity returns a numeric value instead of `unknown` or `unavailable`.
+
+</details>
+
+<details>
+<summary><strong>A climate entity restores the wrong mode</strong></summary>
+
+Confirm that AppDaemon can write `climate_states.json` inside the application directory.
+
+</details>
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).
+
+---
+
+<div align="center">
+
+This project is part of the **iSSU Open Homelab ecosystem**.
+
+<a href="https://github.com/issu-lab/Open-Homelab">
+  <img src="assets/issu-open-homelab-badge.png"
+       alt="Explore iSSU Open Homelab"
+       width="480">
+</a>
+
+</div>
