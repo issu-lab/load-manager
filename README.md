@@ -24,8 +24,12 @@ Load Manager is an AppDaemon application built to monitor household power demand
 | **Maturity** | 🟡 Active Development |
 | **Used in my homelab** | ✅ Yes |
 | **Recommended for production** | ❌ No |
+| **Setup difficulty** | 🔴 Advanced |
 | **Documentation** | 🟡 In progress |
 | **Current code version** | `2.2` |
+
+> [!NOTE]
+> **Advanced setup:** Load Manager requires a working AppDaemon and MQTT environment, manual YAML configuration, and careful testing of device priorities and power thresholds.
 
 > [!WARNING]
 > Load Manager can automatically turn configured devices off and on. It is not a replacement for certified electrical protections, circuit breakers or load-control hardware. Test every device carefully and never use it to control safety-critical equipment.
