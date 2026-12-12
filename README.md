@@ -1,8 +1,16 @@
+> [!IMPORTANT]
+> **Superseded by [loadManager — native Home Assistant integration](https://github.com/issu-lab/loadmanager).**
+> New installations should use the native integration, available as stable
+> [v0.1.0](https://github.com/issu-lab/loadmanager/releases/tag/v0.1.0), without
+> AppDaemon or MQTT. This repository is retained as historical reference.
+> The legacy deployment at Lodi has been removed after supervised native trials.
+> Migration requires manual configuration; never run both managers on the same loads.
+
 ![Load Manager](assets/load-manager-banner.png)
 
 <div align="center">
 
-[![Status](https://img.shields.io/badge/status-active%20development-F0B429?style=flat-square)](#project-status)
+[![Status](https://img.shields.io/badge/status-superseded-808080?style=flat-square)](#project-status)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-41BDF5?style=flat-square&logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
 [![AppDaemon](https://img.shields.io/badge/AppDaemon-4.x-C346F4?style=flat-square)](https://appdaemon.readthedocs.io/)
 [![MQTT](https://img.shields.io/badge/MQTT-required-660066?style=flat-square&logo=eclipsemosquitto&logoColor=white)](https://mqtt.org/)
@@ -21,8 +29,8 @@ Load Manager is an AppDaemon application built to monitor household power demand
 
 | Field | Current state |
 |---|---|
-| **Maturity** | 🟡 Active Development |
-| **Used in my homelab** | ✅ Yes |
+| **Maturity** | Superseded by native loadManager |
+| **Used in my homelab** | Legacy deployment retired at Lodi |
 | **Recommended for production** | ❌ No |
 | **Setup difficulty** | 🔴 Advanced |
 | **Documentation** | 🟡 In progress |
